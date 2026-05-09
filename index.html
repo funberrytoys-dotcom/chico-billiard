@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Чико Бильярд</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        html, body {
+            width: 100%; height: 100%;
+            background: #0a0a0f;
+            overflow: hidden;
+            touch-action: none;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+        #gameCanvas {
+            display: block;
+            width: 100%; height: 100%;
+        }
+        .ui-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            pointer-events: none; display: flex; flex-direction: column;
+            justify-content: space-between; padding: env(safe-area-inset-top) 12px env(safe-area-inset-bottom);
+        }
+        .top-bar {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 8px 12px; pointer-events: auto;
+        }
+        .score-box {
+            background: rgba(20,30,20,0.85); border: 1px solid rgba(60,150,60,0.4);
+            border-radius: 12px; padding: 8px 16px; color: #fff; font-size: 14px;
+            backdrop-filter: blur(8px);
+        }
+        .turn-indicator {
+            background: rgba(20,30,20,0.85); border: 1px solid rgba(255,120,0,0.5);
+            border-radius: 20px; padding: 6px 14px; color: #ffaa44;
+            font-size: 13px; font-weight: 600; backdrop-filter: blur(8px);
+        }
+        .chico-avatar {
+            width: 44px; height: 44px; border-radius: 50%;
+            background: radial-gradient(circle at 35% 30%, #ff8833, #cc4400);
+            border: 2px solid #ff6622; display: flex; align-items: center;
+            justify-content: center; font-size: 22px; box-shadow: 0 2px 12px rgba(255,80,0,0.4);
+        }
+        .bottom-bar {
+            display: flex; justify-content: center; gap: 12px;
+            padding: 12px; pointer-events: auto;
+        }
+        .btn {
+            background: linear-gradient(180deg, #2a4a2a, #1a2a1a);
+            border: 1px solid rgba(80,180,80,0.4); color: #aaddaa;
+            padding: 10px 22px; border-radius: 10px; font-size: 14px;
+            cursor: pointer; font-weight: 600; transition: transform 0.15s;
+        }
+        .btn:active { transform: scale(0.95); }
+        .power-bar-container {
+            position: absolute; bottom: 72px; left: 50%; transform: translateX(-50%);
+            width: 200px; height: 10px; background: rgba(0,0,0,0.5);
+            border-radius: 5px; overflow: hidden; border: 1px solid rgba(255,255,255,0.1);
+            pointer-events: none;
+        }
+        .power-bar-fill {
+            height: 100%; width: 0%; background: linear-gradient(90deg, #44ff44, #ffaa00, #ff2222);
+            border-radius: 5px; transition: width 0.05s linear;
+        }
+        .menu-screen, .gameover-screen {
+            position: absolute; inset: 0; display: flex; flex-direction: column;
+            align-items: center; justify-content: center; background: #0a0a0f;
+            z-index: 10; pointer-events: auto;
+        }
+        .menu-title {
+            font-size: 36px; font-weight: 800; color: #ff8833;
+            text-shadow: 0 0 20px rgba(255,120,0,0.3), 0 2px 0 #aa3300;
+            margin-bottom: 8px; letter-spacing: 2px;
+        }
+        .menu-subtitle { color: #88aa88; font-size: 14px; margin-bottom: 40px; }
+        .menu-btn {
+            background: linear-gradient(180deg, #2a5a2a, #1a3a1a);
+            border: 2px solid rgba(80,200,80,0.5); color: #ccffcc;
+            padding: 14px 40px; border-radius: 14px; font-size: 18px;
+            margin: 8px; cursor: pointer; font-weight: 700; min-width: 220px;
+            text-align: center; transition: transform 0.15s, box-shadow 0.15s;
+            box-shadow: 0 4px 20px rgba(0,80,0,0.3);
+        }
+        .menu-btn:hover, .menu-btn:active {
+            transform: scale(1.05); box-shadow: 0 6px 30px rgba(0,120,0,0.4);
+        }
+        .hidden { display: none !important; }
+        .chico-sprite {
+            position: absolute; bottom: 80px; right: 16px;
+            width: 80px; height: 100px; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Menu -->
+    <div id="menuScreen" class="menu-screen">
+        <div style="font-size:60px;margin-bottom:8px;">🦎</div>
+        <div class="menu-title">ЧИКО БИЛЬЯРД</div>
+        <div class="menu-subtitle">Tournament Edition</div>
+        <button class="menu-btn" onclick="startGame(0)">🎯 ИГРАТЬ</button>
+        <button class="menu-btn" onclick="startGame(1)">🤖 ПРОТИВ AI</button>
+        <button class="menu-btn" onclick="showTutorial()">📖 ПРАВИЛА</button>
+    </div>
+
+    <!-- Tutorial -->
+    <div id="tutorialScreen" class="menu-screen hidden">
+        <div class="menu-title" style="font-size:24px;margin-bottom:20px;">ПРАВИЛА</div>
+        <div style="color:#ccc;max-width:300px;text-align:center;line-height:1.7;font-size:15px;">
+            🎱 <b>Цель:</b> Забить все шары<br><br>
+            👆 <b>Удар:</b> Тап + удерживайте для заряда<br>
+            🎯 <b>Прицел:</b> Перетаскивайте палец<br>
+            ⚡ <b>Сила:</b> Чем дольше держите — тем сильнее<br><br>
+            🏆 Чёрный 8 — последний!
+        </div>
+        <button class="menu-btn" style="margin-top:30px;" onclick="hideTutorial()">⬅ НАЗАД</button>
+    </div>
+
+    <!-- Game Over -->
+    <div id="gameOverScreen" class="gameover-screen hidden">
+        <div id="winnerEmoji" style="font-size:60px;margin-bottom:8px;">🏆</div>
+        <div id="winnerText" class="menu-title" style="font-size:28px;">ПОБЕДА!</div>
+        <div id="finalScore" style="color:#88aa88;font-size:18px;margin-bottom:30px;">0 — 0</div>
+        <button class="menu-btn" onclick="restartGame()">🔄 ЕЩЁ РАЗ</button>
+        <button class="menu-btn" onclick="showMenu()">🏠 МЕНЮ</button>
+    </div>
+
+    <!-- In-Game UI -->
+    <div id="gameUI" class="ui-overlay hidden">
+        <div class="top-bar">
+            <div class="chico-avatar">🦎</div>
+            <div class="turn-indicator" id="turnLabel">ВАШ ХОД</div>
+            <div class="score-box" id="scoreLabel">0 — 0</div>
+        </div>
+        <div class="power-bar-container"><div class="power-bar-fill" id="powerBar"></div></div>
+        <div class="bottom-bar">
+            <button class="btn" onclick="cancelCharge()">❌ Отмена</button>
+            <button class="btn" onclick="showMenu()">🏠 Меню</button>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>
